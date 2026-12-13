@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "CuliNear",
+    "slug": "culinear-app",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F4D68C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "id.stei.thedeadliners.culinear"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "CuliNear memakai lokasimu untuk menghitung jarak ke tempat makan."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "CuliNear memakai kamera untuk foto bukti stempel paspor kuliner.",
+          "photosPermission": "CuliNear membutuhkan akses foto untuk memilih foto profil dan bukti stempel."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2d2b05cf-7584-4116-b056-13e74baeb8c8"
+      }
+    }
+  }
+}
