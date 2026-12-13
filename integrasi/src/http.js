@@ -1,9 +1,8 @@
-// fetch dengan batas waktu, klasifikasi galat, dan satu kali ulang untuk gangguan singkat.
 export class UpstreamError extends Error {
   constructor(source, kind, status, message) {
     super(message);
     this.source = source;
-    this.kind = kind; // timeout | network | auth | rate_limit | bad_request | not_found | server
+    this.kind = kind;
     this.status = status;
   }
 }
@@ -18,10 +17,6 @@ function kindFromStatus(s) {
 
 const sleepReal = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/**
- * Ulangi hanya untuk 429/5xx dan galat jaringan yang cepat. Timeout TIDAK diulang
- * (mengulang timeout 8 detik membuat pengguna menunggu 16 detik).
- */
 export async function fetchJson(source, url, opts = {}) {
   const { method = 'GET', headers = {}, body, timeoutMs = 6000, retries = 1,
     fetchImpl = fetch, sleep = sleepReal, log = () => {}, reqId } = opts;
@@ -36,7 +31,7 @@ export async function fetchJson(source, url, opts = {}) {
         signal: AbortSignal.timeout(timeoutMs),
       });
       let data = null;
-      try { data = await res.json(); } catch { /* badan bukan JSON */ }
+      try { data = await res.json(); } catch {}
       log({ reqId, source, method, url, status: res.status, ms: Date.now() - t0, attempt });
       if (res.ok) return { data, status: res.status };
       const kind = kindFromStatus(res.status);
@@ -60,11 +55,6 @@ export async function fetchJson(source, url, opts = {}) {
     }
   }
 }
-
-/**
- * Membungkus satu panggilan mitra dengan cache + fallback. Tidak pernah melempar galat.
- * status: ok (baru dari mitra) | cache (cache segar) | stale (mitra gangguan, cache lama) | unavailable
- */
 export async function withFallback({ cache, key, freshMs, staleMs, call }) {
   const fresh = cache.get(key, freshMs);
   if (fresh !== undefined) return { status: 'cache', data: fresh, umur_detik: Math.round(cache.ageMs(key) / 1000) };

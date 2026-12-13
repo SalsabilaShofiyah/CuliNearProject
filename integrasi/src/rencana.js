@@ -1,4 +1,3 @@
-// Alur utama "Rencana Kunjungan": katalog CuliNear + BerangkatPas + StepSafe -> satu jawaban.
 import { PERSONA, hitungKecocokan, bukaPadaJam } from './kecocokan.js';
 
 export class InputError extends Error {
@@ -28,7 +27,6 @@ export function validasiInput(q) {
   return { tempatId, origin, date, arrivalTime, mode, persona: [...new Set(persona)] };
 }
 
-/** Pesan ramah per sumber untuk ditampilkan di aplikasi. */
 function catatanSumber(nama, r) {
   if (r.status === 'ok' || r.status === 'cache') return null;
   const pesan = {

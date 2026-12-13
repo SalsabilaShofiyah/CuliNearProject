@@ -1,4 +1,3 @@
-// Klien BerangkatPas: POST /api/v1/recommendations/preview (header X-API-Key, server ke server).
 import { fetchJson, withFallback } from '../http.js';
 
 export function createBerangkatPasClient({ config, cache, fetchImpl, log, sleep }) {

@@ -11,7 +11,6 @@ test('berhasil: menggabungkan katalog sendiri, BerangkatPas, dan StepSafe', asyn
   assert.equal(r.body.kondisi_sekitar.walkability, SS.score);
   assert.equal(r.body.keyakinan, 'penuh');
   assert.equal(r.body.kecocokan_rombongan.anggota_paling_rentan, 'kursi_roda');
-  // header kunci mitra benar, dikirim dari server
   const bp = fetchImpl.calls.find((c) => c.url.includes('/recommendations/preview'));
   assert.equal(bp.method, 'POST');
   assert.equal(bp.headers['X-API-Key'], 'bp_uji');
@@ -73,7 +72,7 @@ test('cache basi dipakai saat mitra gangguan (status stale)', async () => {
   const rules = { ...sehat(), '/recommendations/preview': () => (mati ? 'timeout' : { body: BP }) };
   const { app } = buatApp({ rules, now: () => t });
   await panggil(app, `/v1/rencana?${Q}`);
-  t += 30 * 60 * 1000; // lewat 15 menit, belum lewat 24 jam
+  t += 30 * 60 * 1000;
   mati = true;
   const r = await panggil(app, `/v1/rencana?${Q}`);
   assert.equal(r.body.status_sumber.berangkatpas.status, 'stale');

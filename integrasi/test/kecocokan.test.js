@@ -21,12 +21,11 @@ test('labelSkor memetakan ambang 80/60/40', () => {
 
 test('balita: tempat punya kursi bayi, hujan tipis dan AQI sedang mengurangi skor', () => {
   const r = hitungKecocokan({ ...dasar, persona: ['balita'] });
-  assert.equal(r.per_persona[0].skor, 100 - 8 - 10); // AQI 74 (-8), hujan weatherMinutes 2 (-10)
+  assert.equal(r.per_persona[0].skor, 100 - 8 - 10);
 });
 
 test('kursi roda: tanpa akses dan 1 hambatan dilaporkan warga memberi penalti besar', () => {
   const r = hitungKecocokan({ ...dasar, persona: ['kursi_roda'] });
-  // -25 tanpa akses, -10 satu hambatan, -5 walkability 56
   assert.equal(r.per_persona[0].skor, 60);
   assert.match(r.per_persona[0].alasan.join(' '), /StepSafe/);
 });

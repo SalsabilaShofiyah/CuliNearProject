@@ -1,134 +1,71 @@
-# CuliNear: Microservice
+# CuliNear
 
-CuliNear adalah platform rekomendasi tempat makan dan rute kuliner untuk wisatawan, dengan ulasan yang diberi label persona (balita, lansia, pengguna kursi roda) dan Skor Kecocokan Rombongan. Repositori ini berisi microservice inti untuk Tugas 2 Tugas Besar TST (II3160) x PAWM (II3140), kelompok TheDeadliners, kelas K02.
+Tugas Besar II3160 Teknologi Sistem Terintegrasi x II3140 Pengembangan Aplikasi Web dan Mobile, kelompok K02 The Deadliners, Sekolah Teknik Elektro dan Informatika, Institut Teknologi Bandung.
 
-- Anggota: Tiara Clianta Andiwi (18224078) dan Salsabila Shofiyah (18224088)
+CuliNear adalah aplikasi rekomendasi tempat makan untuk wisatawan. Setiap ulasan diberi label persona (balita, lansia, pengguna kursi roda), lalu sistem menghitung Skor Kecocokan Rombongan agar pengguna tahu apakah sebuah tempat cocok untuk semua anggota rombongannya. Fitur Rencana Kunjungan menggabungkan data tempat dari CuliNear dengan jam berangkat dari BerangkatPas dan kondisi jalan dari StepSafe, dua layanan milik kelompok lain.
+
 - URL API: https://thedeadliners.stei.site/api
-- Repositori: https://github.com/SalsabilaShofiyah/culinear
-- Teknologi: PocketBase 0.40.5, Nginx 1.28, Docker Compose, Cloudflare Tunnel
+- Dokumentasi API: https://thedeadliners.stei.site/api/docs
+- Teknologi: PocketBase, Nginx, Docker Compose, Cloudflare Tunnel, Node.js (Express), React Native (Expo)
 
-## Arsitektur
+## Cara Menjalankan
 
-Request masuk lewat Cloudflare Tunnel ke gateway Nginx. Gateway meneruskan ke tiga service PocketBase, masing-masing dengan database SQLite sendiri. Tidak ada tabel yang dipakai bersama antar service.
+Butuh Docker dan Node.js 22 atau lebih baru.
 
-| Service | Isi | Route di gateway |
-|---|---|---|
-| katalog-service | koleksi `tempat` dan `hidangan` | `/api/tempat`, `/api/hidangan` |
-| account-service | `users`, `rombongan`, `anggota` | `/api/auth`, `/api/rombongan`, `/api/anggota` |
-| review-service | koleksi `ulasan` | `/api/ulasan` |
+1. Clone repository lalu masuk ke foldernya.
 
-Semua kontainer memakai `restart: unless-stopped` serta batas memori dan CPU. Port dashboard PocketBase hanya terbuka di localhost.
+    ```bash
+    git clone https://github.com/SalsabilaShofiyah/CuliNearProject.git
+    cd CuliNearProject
+    ```
 
-Saat ini seluruh tumpukan dijalankan di laptop karena STB kelompok masih tertinggal di laboratorium. Alamat tetapnya dipasang oleh asisten pada tunnel kelas (`thedeadliners.stei.site`, path `/api` diteruskan ke `localhost:80`). Agar `localhost:80` itu menuju gateway, kontainer tunnel memakai `network_mode: "service:gateway"` pada `docker-compose.yml`.
+2. Siapkan berkas konfigurasi, lalu isi nilainya di `.env`.
 
-Pemetaan ke desain DDD: katalog-service mewakili konteks Katalog Kuliner, account-service mewakili Akun dan Peran serta Profil Rombongan dan Persona, dan review-service mewakili Ulasan Persona. Rute Kuliner dan Skor Kecocokan Rombongan dikerjakan pada tahap integrasi.
+    ```bash
+    cp .env.example .env
+    cp gateway/apikeys.conf.example gateway/apikeys.conf
+    ```
 
-## Daftar endpoint
+3. Jalankan seluruh layanan backend.
 
-| Method | Path | Auth | Fungsi |
-|---|---|---|---|
-| GET | `/api/health` | Tidak | Cek gateway, respons `{"gateway":"ok"}` |
-| GET | `/api/tempat?perPage=5&sort=-created` | Tidak | Daftar tempat (hanya yang sudah dikurasi) |
-| GET | `/api/tempat?filter=jenis='Tradisional'` | Tidak | Filter kategori: Tradisional, Legendaris, Viral |
-| GET | `/api/tempat/{id}` | Tidak | Detail satu tempat beserta cerita |
-| GET | `/api/hidangan?filter=tempat='{id}'` | Tidak | Hidangan satu tempat (nama, harga, gambar) |
-| POST | `/api/auth/records` | Tidak | Daftar akun (email, password, passwordConfirm). Semua akun setara, admin memakai satu email khusus dari `.env` |
-| POST | `/api/auth/auth-with-password` | Tidak | Login, mengembalikan token JWT |
-| GET | `/api/saya` | Bearer | Profil akun, avatar, dan penanda admin |
-| PATCH | `/api/auth/records/{id}` | Bearer | Ubah profil dan avatar |
-| GET | `/api/favorit` | Bearer | Daftar tempat favorit milik pengguna |
-| POST | `/api/favorit` | Bearer | Tambah favorit (user, tempat_id) |
-| DELETE | `/api/favorit/{id}` | Bearer | Hapus favorit |
-| GET | `/api/stempel` | Bearer | Stempel paspor kuliner milik pengguna |
-| POST | `/api/stempel` | Bearer | Tambah stempel, multipart dengan foto bukti |
-| GET | `/api/files/{collectionId}/{id}/{nama}` | Tidak | Berkas foto stempel atau avatar |
-| GET | `/api/kelola/tempat` | Bearer | Pemilik: tempat miliknya. Admin: semua tempat termasuk yang menunggu |
-| POST | `/api/kelola/tempat` | Bearer | Pemilik mengajukan tempat (status menunggu). Admin langsung disetujui |
-| PATCH | `/api/kelola/tempat/{id}` | Bearer | Pemilik mengubah tempatnya. Admin mengubah status kurasi |
-| DELETE | `/api/kelola/tempat/{id}` | Bearer | Hapus tempat atau tolak pengajuan |
-| GET | `/api/kelola/hidangan?filter=tempat='{id}'` | Bearer | Hidangan tempat yang dikelola |
-| POST | `/api/kelola/hidangan` | Bearer | Tambah hidangan (nama, harga, gambar) |
-| DELETE | `/api/kelola/hidangan/{id}` | Bearer | Hapus hidangan |
-| POST | `/api/rombongan` | Bearer | Buat profil rombongan |
-| GET | `/api/rombongan` | Bearer | Daftar rombongan milik pengguna |
-| POST | `/api/anggota` | Bearer | Tambah anggota rombongan beserta persona |
-| GET | `/api/anggota?filter=rombongan='{id}'` | Bearer | Daftar anggota satu rombongan |
-| DELETE | `/api/anggota/{id}` | Bearer | Hapus anggota |
-| GET | `/api/ulasan?filter=tempat_id='{id}'` | Tidak | Ulasan satu tempat |
-| POST | `/api/ulasan` | Tidak | Tambah ulasan berlabel persona, rating 1 sampai 5 |
+    ```bash
+    docker compose --profile quick up -d --build
+    curl http://localhost:8080/api/health
+    ```
 
-Aturan akses disimpan di API Rules PocketBase. Tempat dan hidangan dikelola lewat `/api/kelola/*`: gateway memverifikasi token ke account-service lalu meneruskan header terpercaya ke katalog-service. Pemilik hanya bisa mengubah tempatnya sendiri, persetujuan pengajuan hanya oleh admin. Rombongan dan anggota hanya bisa dibaca dan diubah oleh pemiliknya. Ulasan dengan rating di luar 1 sampai 5 ditolak (400).
+    Respons yang benar adalah `{"gateway":"ok"}`. Profil `quick` membuat URL sementara tanpa token. Untuk alamat tetap, isi `TUNNEL_TOKEN` di `.env` dan pakai `--profile tunnel`.
 
-## Cara mendapat akses
+4. Jalankan aplikasi mobile.
 
-Endpoint tempat, hidangan, dan ulasan bisa dipanggil tanpa kunci. Endpoint rombongan dan anggota butuh token:
+    ```bash
+    cd mobile
+    cp .env.example .env
+    npm install
+    npm start
+    ```
 
-1. Daftar akun lewat `POST /api/auth/records`.
-2. Login lewat `POST /api/auth/auth-with-password` dengan `identity` dan `password`, lalu simpan `token` dari respons.
-3. Kirim header `Authorization: Bearer <token>`.
+    Pindai kode QR dengan Expo Go. Ubah `EXPO_PUBLIC_API_URL` di `mobile/.env` kalau API dijalankan di alamat lain.
 
-### Akses untuk kelompok lain (X-API-Key)
+5. Jalankan pengujian.
 
-Kelompok lain memanggil jalur `/api/partner/...` dengan header `X-API-Key`. Jalur ini hanya mengizinkan GET dan dibatasi 10 permintaan per detik per kunci.
+    ```bash
+    cd integrasi && npm install && npm test
+    cd ../mobile && npm test
+    ```
 
-| Method | Path | Fungsi |
-|---|---|---|
-| GET | `/api/partner/tempat` | Daftar tempat (mendukung `perPage`, `page`, `filter`) |
-| GET | `/api/partner/hidangan` | Hidangan, dapat difilter per tempat |
-| GET | `/api/partner/ulasan` | Ulasan berlabel persona |
-
-```bash
-curl -H "X-API-Key: <kunci>" "https://thedeadliners.stei.site/api/partner/tempat?perPage=2"
-```
-
-Kunci dibagikan satu per kelompok dan dapat dicabut dengan menghapus barisnya dari `gateway/apikeys.conf` (file ini tidak disimpan di repositori, contohnya ada di `gateway/apikeys.conf.example`). Kontrak lengkap ada di `openapi.yaml`. Untuk mencoba endpoint yang memakai login, hubungi kami untuk akun uji.
-
-## Contoh request
-
-```bash
-BASE=https://thedeadliners.stei.site/api
-curl $BASE/health
-curl "$BASE/tempat?perPage=2&sort=-created"
-curl -X POST $BASE/auth/records -H "Content-Type: application/json" \
-  -d '{"email":"uji@example.com","password":"Password123","passwordConfirm":"Password123"}'
-curl -X POST $BASE/auth/auth-with-password -H "Content-Type: application/json" \
-  -d '{"identity":"uji@example.com","password":"Password123"}'
-curl -X POST $BASE/ulasan -H "Content-Type: application/json" \
-  -d '{"tempat_id":"<id tempat>","penulis":"Tia","persona":"balita","rating":4,"komentar":"Ada nursery room."}'
-```
-
-Contoh respons daftar mengikuti format PocketBase: `{"page":1,"perPage":2,"totalItems":6,"totalPages":3,"items":[...]}`. Koleksi Postman ada di folder `postman/`, contoh REST Client ada di `api.http`.
-
-## Menjalankan sendiri
-
-Butuh Docker dan Docker Compose.
-
-```bash
-cp .env.example .env     # isi PB_ADMIN_EMAIL, PB_ADMIN_PASSWORD, dan TUNNEL_TOKEN (jika ada)
-cp gateway/apikeys.conf.example gateway/apikeys.conf   # ganti kunci uji dengan kunci acak
-docker compose --profile tunnel up -d --build   # alamat tetap, butuh TUNNEL_TOKEN
-# atau URL sementara tanpa token:
-docker compose --profile quick up -d --build
-docker compose ps
-curl http://localhost:8080/api/health
-```
-
-Skema koleksi dan data uji dipasang otomatis oleh migrasi di `pocketbase/migrations/`. Akun admin dibuat dari `.env`. Dashboard tiap service ada di `http://127.0.0.1:8091/_/` (katalog), `8092` (account), dan `8093` (review). Semua data di repositori ini adalah data uji.
-
-## Keterbatasan
-
-- Rute Kuliner, Skor Kecocokan Rombongan, dan check-in valid sebagai syarat ulasan belum ada di tahap ini.
-- Ulasan belum diverifikasi lewat Kunjungan Kuliner karena antar service tidak berbagi data.
-- Tempat baru hanya bisa ditambah admin. Alur pemilik tempat dan kurasi warga lokal belum dibuat.
-
-## Struktur repositori
-
-Satu repositori berisi seluruh sistem CuliNear.
+## Struktur Repository
 
 | Folder | Isi |
-|---|---|
-| `gateway/` | Nginx sebagai pintu masuk API |
+| --- | --- |
+| `gateway/` | Nginx sebagai pintu masuk API, halaman dokumentasi, dan pembatas laju |
 | `pocketbase/` | Tiga service PocketBase (katalog, akun, ulasan) beserta migrasi |
-| `integrasi/` | Layanan Rencana Kunjungan (BerangkatPas dan StepSafe) |
+| `integrasi/` | Layanan Rencana Kunjungan yang memanggil BerangkatPas dan StepSafe |
 | `mobile/` | Aplikasi React Native (Expo) |
 | `openapi.yaml`, `postman/`, `api.http` | Kontrak dan alat uji API |
+
+## Pembagian Tugas
+
+| Nama | NIM | Tugas |
+| --- | --- | --- |
+| Tiara Clianta Andiwi | 18224078 | Layanan integrasi Rencana Kunjungan, Skor Kecocokan Rombongan, dan pengujiannya |
+| Salsabila Shofiyah | 18224088 | Gateway, tiga service PocketBase, dokumentasi API, dan aplikasi mobile |

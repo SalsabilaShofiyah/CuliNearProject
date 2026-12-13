@@ -1,4 +1,3 @@
-// Semua pengaturan dibaca dari environment. Kunci mitra hanya ada di sini (server), tidak di aplikasi.
 export function loadConfig(env = process.env) {
   const trim = (u) => (u || '').replace(/\/+$/, '');
   return {
@@ -7,14 +6,14 @@ export function loadConfig(env = process.env) {
     berangkatpas: {
       url: trim(env.BERANGKATPAS_URL || 'https://tubesenamsks.stei.site'),
       key: env.BERANGKATPAS_API_KEY || '',
-      timeoutMs: 8000,              // dokumen BerangkatPas: rute baru mengantre ke OSRM, saran 8-10 dtk
-      freshMs: 15 * 60 * 1000,      // saran mitra: cache minimal 10-15 menit
-      staleMs: 24 * 60 * 60 * 1000, // cache lama masih boleh dipakai bila mitra gangguan
+      timeoutMs: 8000,
+      freshMs: 15 * 60 * 1000,
+      staleMs: 24 * 60 * 60 * 1000,
     },
     stepsafe: {
       url: trim(env.STEPSAFE_URL || 'https://stepsafe.stei.fun/api'),
       key: env.STEPSAFE_API_KEY || '',
-      timeoutMs: 6000,              // dokumen StepSafe: saran 6-8 dtk
+      timeoutMs: 6000,
       freshMs: 15 * 60 * 1000,
       staleMs: 6 * 60 * 60 * 1000,
       radiusM: 300,

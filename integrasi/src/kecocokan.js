@@ -1,6 +1,3 @@
-// Skor Kecocokan Rombongan: murni fungsi (tanpa jaringan) agar mudah diuji.
-// Prinsip: rombongan hanya senyaman anggota yang paling rentan, jadi skor rombongan = skor persona terendah.
-
 export const PERSONA = ['umum', 'balita', 'lansia', 'kursi_roda'];
 
 const teksFasilitas = (t) => [t?.fasilitas, ...(Array.isArray(t?.fasilitas_khusus) ? t.fasilitas_khusus : []), ...(Array.isArray(t?.fasilitas_umum) ? t.fasilitas_umum : [])]
@@ -18,15 +15,6 @@ export function labelSkor(s) {
   return 'Kurang cocok';
 }
 
-/**
- * @param {object} p
- * @param {string[]} p.persona
- * @param {object} p.tempat      data katalog CuliNear (fasilitas, jam_buka, jam_tutup)
- * @param {object|null} p.walkability  respons StepSafe /walkability atau null
- * @param {object|null} p.rute         respons BerangkatPas atau null
- * @param {string} p.mode
- * @param {string} p.arrivalTime  HH:mm
- */
 export function hitungKecocokan({ persona, tempat, walkability, rute, mode, arrivalTime }) {
   const wk = walkability?.score ?? null;
   const env = walkability?.environment || {};
@@ -35,14 +23,11 @@ export function hitungKecocokan({ persona, tempat, walkability, rute, mode, arri
   const hujan = (rute?.weatherMinutes ?? 0) > 0 || (env.rain_mm ?? 0) > 0;
   const jalan = rute?.routeMinutes ?? null;
   const tutup = bukaPadaJam(tempat, arrivalTime) === false;
-
   const hasil = persona.map((p) => {
     let skor = 100;
     const alasan = [];
     const kurang = (n, teks) => { skor -= n; alasan.push(`-${n}: ${teks}`); };
-
     if (tutup) kurang(40, `tempat tutup pada jam tiba ${arrivalTime}`);
-
     if (p === 'kursi_roda') {
       if (!has(tempat, 'kursi roda', 'lift', 'ramp')) kurang(25, 'tempat belum mencantumkan akses kursi roda');
       if (hambatan > 0) kurang(Math.min(30, hambatan * 10), `${hambatan} hambatan akses disabilitas dilaporkan warga di sekitar tempat (StepSafe)`);
@@ -67,13 +52,10 @@ export function hitungKecocokan({ persona, tempat, walkability, rute, mode, arri
     const s = clamp(skor);
     return { persona: p, skor: s, label: labelSkor(s), alasan };
   });
-
   const skor = hasil.length ? Math.min(...hasil.map((h) => h.skor)) : 0;
   const paling = hasil.find((h) => h.skor === skor);
   return { skor, label: labelSkor(skor), anggota_paling_rentan: paling?.persona ?? null, per_persona: hasil };
 }
-
-/** true/false bila jam buka-tutup diketahui, null bila tidak. Mendukung jam tutup lewat tengah malam. */
 export function bukaPadaJam(tempat, hhmm) {
   const re = /^\d{2}:\d{2}$/;
   if (!re.test(tempat?.jam_buka || '') || !re.test(tempat?.jam_tutup || '') || !re.test(hhmm || '')) return null;

@@ -11,7 +11,6 @@ export const INS = { total_verified_reports: 2, disability_barrier_ratio: 0.5, d
 
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** Fetch palsu. `rules` memetakan bagian URL -> fungsi/respons. Mencatat semua panggilan di `calls`. */
 export function fakeFetch(rules) {
   const calls = [];
   const fn = async (url, init = {}) => {

@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
-# Mengumpulkan bukti pemanggilan untuk laporan/README. Pemakaian:
-#   BASE=https://<url-layanan-integrasi> TOKEN=<JWT CuliNear> TEMPAT=<id tempat> bash scripts/bukti.sh
-# Hasil disimpan ke bukti/*.log (tidak di-commit; salin yang perlu ke laporan).
 set -u
 BASE="${BASE:?isi BASE}"; TOKEN="${TOKEN:?isi TOKEN}"; TEMPAT="${TEMPAT:?isi TEMPAT}"
 mkdir -p bukti
 Q="tempat_id=$TEMPAT&origin_lat=-6.9024&origin_lng=107.6188&date=${TGL:-2026-12-11}&arrival_time=09:00&mode=motorcycle"
-run() { # nama, perintah curl (tanpa kunci mitra apa pun)
+run() {
   local n="$1"; shift
   { echo "# $(date -Iseconds)  $n"; echo "\$ curl $*" | sed "s/$TOKEN/<TOKEN>/g"; curl -s -i -m 25 "$@"; echo; } | tee "bukti/$n.log" >/dev/null
   echo "ok: bukti/$n.log"

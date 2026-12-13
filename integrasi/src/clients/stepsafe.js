@@ -1,4 +1,3 @@
-// Klien StepSafe: GET /walkability dan GET /insights (header X-API-Key, server ke server).
 import { fetchJson, withFallback } from '../http.js';
 
 export function createStepSafeClient({ config, cache, fetchImpl, log, sleep }) {

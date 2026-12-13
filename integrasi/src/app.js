@@ -15,7 +15,7 @@ export function createApp({ config, fetchImpl = fetch, now = () => Date.now(), l
   const berangkatpas = createBerangkatPasClient(deps);
   const stepsafe = createStepSafeClient(deps);
   const tokenOk = new TtlCache({ now });
-  const hits = new Map(); // klien -> { mulai, n }
+  const hits = new Map();
 
   const app = express();
   app.disable('x-powered-by');
@@ -23,7 +23,6 @@ export function createApp({ config, fetchImpl = fetch, now = () => Date.now(), l
 
   app.get('/health', (req, res) => res.json({ status: 'ok', service: 'culinear-integrasi' }));
 
-  // Pembatas per klien: melindungi kuota kunci mitra (BerangkatPas 5 r/s, StepSafe 10 r/s).
   const batasi = (req, res, next) => {
     const id = (req.get('authorization') || req.ip || 'anon').slice(-40);
     const t = now();
@@ -61,7 +60,6 @@ export function createApp({ config, fetchImpl = fetch, now = () => Date.now(), l
     }
   });
 
-  // Status mitra: untuk dicek sebelum demo dan sebagai bukti ketersediaan.
   app.get('/v1/status', async (req, res) => {
     const cek = async (nama, fn) => {
       const t0 = Date.now();
@@ -77,7 +75,7 @@ export function createApp({ config, fetchImpl = fetch, now = () => Date.now(), l
   });
 
   app.use((req, res) => galat(res, 404, 'NOT_FOUND', 'Path tidak ditemukan.'));
-  app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  app.use((err, req, res, next) => {
     log({ reqId: req.id, error: 'unhandled', message: err.message });
     galat(res, 500, 'INTERNAL_ERROR', 'Terjadi kesalahan di layanan integrasi.');
   });
