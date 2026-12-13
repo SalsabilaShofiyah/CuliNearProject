@@ -1,0 +1,1586 @@
+openapi: 3.0.3
+info:
+  title: CuliNear API
+  version: 1.1.0
+  description: 'Layanan katalog kuliner dan ulasan berpersona untuk wisatawan yang bepergian bersama anak, lansia, atau pengguna
+    disabilitas.
+
+    Dikembangkan oleh **K02 The Deadliners** (Tiara Clianta Andiwi 18224078 dan Salsabila Shofiyah 18224088) untuk II3160
+    TST x II3140 PAWM, ITB.
+
+
+    **Cara cepat memakai**
+
+
+    1. Cek konektivitas dengan `GET /health`, jawabannya `{"gateway":"ok"}`.
+
+    2. Kelompok lain memakai jalur **Partner** dengan header `X-API-Key`. Klik tombol **Authorize**, isi kunci, lalu coba
+    `GET /partner/tempat`.
+
+    3. Pengguna aplikasi memakai **JWT**. Login lewat `POST /auth/auth-with-password`, salin `token`, lalu isi di tombol **Authorize**
+    (BearerAuth).
+
+
+    **Batas permintaan.** Partner 10 per detik per kunci (burst 20). Publik 20 per detik per IP (burst 40). Melebihi batas
+    dijawab `429`.
+
+
+    **Parameter daftar** mengikuti PocketBase: `page`, `perPage`, `sort`, `filter`, `fields`. Respons daftar berbentuk `{page,
+    perPage, totalItems, totalPages, items[]}`.
+
+
+    **Error.** Gateway menjawab `{"error": "..."}`. Layanan data menjawab `{"status", "message", "data"}`.
+
+    '
+  contact:
+    name: K02 The Deadliners
+    url: https://github.com/SalsabilaShofiyah/culinear
+servers:
+- url: /api
+  description: Server tempat dokumentasi ini dibuka
+- url: https://thedeadliners.stei.site/api
+  description: Publik (HTTPS, Cloudflare Tunnel)
+tags:
+- name: Partner
+  description: Jalur baca untuk kelompok lain. Wajib header `X-API-Key`, hanya `GET`.
+- name: Katalog
+  description: Tempat makan dan hidangan yang sudah dikurasi, terbuka untuk aplikasi mobile.
+- name: Ulasan
+  description: Ulasan berlabel persona penulis (umum, balita, lansia, disabilitas), rating 1 sampai 5.
+- name: Akun
+  description: Pendaftaran, login, dan profil. Semua akun setara, admin hanya satu email khusus di server.
+- name: Rombongan
+  description: Rombongan dan anggota beserta persona. Hanya data milik sendiri.
+- name: Favorit dan Paspor
+  description: Favorit, stempel paspor kuliner dengan foto bukti, dan pengunduhan berkas.
+- name: Kelola Tempat
+  description: Pemilik mengajukan tempat dan hidangan, admin menyetujui atau menolak.
+- name: Integrasi
+  description: Layanan kelompok lain (StepSafe dan BerangkatPas) yang diteruskan lewat gateway. Kunci mitra disimpan di server dan tidak pernah dikirim ke aplikasi.
+- name: Sistem
+  description: Pemeriksaan gateway.
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token dari `POST /auth/auth-with-password`.
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Kunci unik per kelompok mitra. Minta ke pengembang lewat kanal koordinasi kelas atau Issue GitHub.
+  parameters:
+    page:
+      name: page
+      in: query
+      description: Halaman, mulai dari 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    perPage:
+      name: perPage
+      in: query
+      description: Jumlah data per halaman, 1 sampai 500.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 30
+    sort:
+      name: sort
+      in: query
+      description: Awali `-` untuk menurun, contoh `-created` atau `nama`.
+      schema:
+        type: string
+    filter:
+      name: filter
+      in: query
+      description: Ekspresi filter PocketBase. Operator `=`, `!=`, `>`, `<`, `~`, `&&`, `||`, dan `?~` untuk kolom pilihan
+        ganda.
+      schema:
+        type: string
+      examples:
+        kategori:
+          summary: Kategori dan kota
+          value: jenis='Tradisional' && kota='Bandung'
+        fasilitas:
+          summary: Tempat dengan ramp
+          value: fasilitas_khusus?~'ramp'
+        nama:
+          summary: Nama mengandung kata soto
+          value: nama~'soto'
+    fields:
+      name: fields
+      in: query
+      description: Membatasi kolom, dipisah koma, contoh `id,nama,jenis`.
+      schema:
+        type: string
+    id:
+      name: id
+      in: path
+      required: true
+      description: Id record (15 karakter).
+      schema:
+        type: string
+        example: a1b2c3d4e5f6g7h
+  responses:
+    Tidakadaakses:
+      description: Token atau API key kosong, salah, atau kedaluwarsa.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorGateway'
+          example:
+            error: X-API-Key tidak valid
+    BatasLaju:
+      description: Melebihi batas permintaan per detik.
+    TidakBerhak:
+      description: Bukan pemilik data atau bukan admin.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorLayanan'
+    TidakDitemukan:
+      description: Data tidak ada atau belum disetujui.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorLayanan'
+          example:
+            status: 404
+            message: The requested resource wasn't found.
+            data: {}
+    DataTidakValid:
+      description: Filter, sort, atau data kiriman tidak lolos validasi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorLayanan'
+          example:
+            status: 400
+            message: Failed to create record.
+            data:
+              rating:
+                code: validation_min_number_constraint
+                message: Must be no less than 1.
+  schemas:
+    ErrorGateway:
+      type: object
+      properties:
+        error:
+          type: string
+      description: Dikembalikan oleh gateway, misalnya X-API-Key tidak valid.
+      example:
+        error: X-API-Key tidak valid
+    ErrorLayanan:
+      type: object
+      properties:
+        status:
+          type: integer
+        message:
+          type: string
+        data:
+          type: object
+      description: Dikembalikan oleh layanan data.
+      example:
+        status: 400
+        message: Failed to create record.
+        data: {}
+    Persona:
+      type: string
+      enum:
+      - umum
+      - balita
+      - lansia
+      - disabilitas
+      description: Persona menggambarkan kebutuhan perjalanan, bukan diagnosis. Aplikasi menampilkan `balita` sebagai Anak.
+    Jenis:
+      type: string
+      enum:
+      - Tradisional
+      - Legendaris
+      - Viral
+    FasilitasUmum:
+      type: string
+      enum:
+      - musala
+      - parkir
+      - toilet
+      - wifi
+      - ac
+      - outdoor
+    FasilitasKhusus:
+      type: string
+      enum:
+      - kursi_bayi
+      - ruang_menyusui
+      - area_bermain
+      - kursi_bersandaran
+      - meja_rendah
+      - pegangan_tangan
+      - akses_kursi_roda
+      - toilet_luas
+      - lift
+      - ramp
+    Tempat:
+      type: object
+      properties:
+        id:
+          type: string
+          example: a1b2c3d4e5f6g7h
+        created:
+          type: string
+          example: '2026-11-22 10:00:00.000Z'
+        updated:
+          type: string
+          example: '2026-11-22 10:00:00.000Z'
+        nama:
+          type: string
+          maxLength: 150
+          example: Warung Nasi Ibu Rasti
+        jenis:
+          $ref: '#/components/schemas/Jenis'
+        kota:
+          type: string
+          example: Bandung
+        alamat:
+          type: string
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+          example: -6.9175
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+          example: 107.6191
+        jam_buka:
+          type: string
+          example: 07:00
+        jam_tutup:
+          type: string
+          example: '20:00'
+        fasilitas_umum:
+          type: array
+          items:
+            $ref: '#/components/schemas/FasilitasUmum'
+        fasilitas_khusus:
+          type: array
+          items:
+            $ref: '#/components/schemas/FasilitasKhusus'
+        cerita:
+          type: string
+          example: Resep nasi timbel keluarga ini diwariskan lintas generasi.
+        gambar:
+          type: string
+          example: warung
+        status_kurasi:
+          type: string
+          enum:
+          - menunggu
+          - disetujui
+        pemilik_id:
+          type: string
+      description: Satu tempat makan yang sudah dikurasi.
+      example:
+        id: a1b2c3d4e5f6g7h
+        nama: Warung Nasi Ibu Rasti
+        jenis: Tradisional
+        kota: Bandung
+        alamat: Jl. Braga No. 12
+        lat: -6.9175
+        lng: 107.6191
+        jam_buka: 07:00
+        jam_tutup: '20:00'
+        fasilitas_umum:
+        - musala
+        - parkir
+        - toilet
+        fasilitas_khusus:
+        - kursi_bayi
+        - akses_kursi_roda
+        - toilet_luas
+        cerita: Resep nasi timbel keluarga ini diwariskan lintas generasi.
+        gambar: warung
+        status_kurasi: disetujui
+    TempatInput:
+      type: object
+      required:
+      - nama
+      - jenis
+      - kota
+      - lat
+      - lng
+      properties:
+        nama:
+          type: string
+          maxLength: 150
+          example: Bakso Pak Eko
+        jenis:
+          $ref: '#/components/schemas/Jenis'
+        kota:
+          type: string
+          example: Bandung
+        alamat:
+          type: string
+        lat:
+          type: number
+          example: -6.91
+        lng:
+          type: number
+          example: 107.61
+        jam_buka:
+          type: string
+          example: '10:00'
+        jam_tutup:
+          type: string
+          example: '22:00'
+        fasilitas_umum:
+          type: array
+          items:
+            $ref: '#/components/schemas/FasilitasUmum'
+        fasilitas_khusus:
+          type: array
+          items:
+            $ref: '#/components/schemas/FasilitasKhusus'
+        cerita:
+          type: string
+        gambar:
+          type: string
+        status_kurasi:
+          type: string
+          enum:
+          - menunggu
+          description: Pemilik hanya boleh mengirim `menunggu`. Admin boleh `disetujui`.
+        pemilik_id:
+          type: string
+          description: Id pengguna pemilik, harus sama dengan akun yang login.
+      description: Data untuk mengajukan tempat. Pemilik wajib mengirim status_kurasi bernilai menunggu dan pemilik_id sama
+        dengan akunnya.
+    DaftarTempat:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        perPage:
+          type: integer
+          example: 30
+        totalItems:
+          type: integer
+          example: 6
+        totalPages:
+          type: integer
+          example: 1
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tempat'
+      description: Respons daftar tempat dengan informasi halaman.
+    Hidangan:
+      type: object
+      properties:
+        id:
+          type: string
+        tempat:
+          type: string
+          description: Id tempat.
+          example: a1b2c3d4e5f6g7h
+        nama:
+          type: string
+          example: Nasi Timbel Komplit
+        harga:
+          type: integer
+          description: Rupiah.
+          example: 28000
+        gambar:
+          type: string
+          example: nasi
+      description: Satu hidangan pada sebuah tempat.
+      example:
+        id: h9g8f7e6d5c4b3a
+        tempat: a1b2c3d4e5f6g7h
+        nama: Nasi Timbel Komplit
+        harga: 28000
+        gambar: nasi
+    HidanganInput:
+      type: object
+      required:
+      - tempat
+      - nama
+      - harga
+      properties:
+        tempat:
+          type: string
+        nama:
+          type: string
+        harga:
+          type: integer
+          minimum: 0
+        gambar:
+          type: string
+      description: Data untuk menambah hidangan pada tempat yang dikelola.
+    DaftarHidangan:
+      type: object
+      properties:
+        page:
+          type: integer
+        perPage:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Hidangan'
+      description: Respons daftar hidangan dengan informasi halaman.
+    Ulasan:
+      type: object
+      properties:
+        id:
+          type: string
+        tempat_id:
+          type: string
+          example: a1b2c3d4e5f6g7h
+        penulis:
+          type: string
+          minLength: 2
+          maxLength: 60
+          example: Rani
+        persona:
+          $ref: '#/components/schemas/Persona'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 4
+        komentar:
+          type: string
+          maxLength: 500
+          example: Pintu masuk lebar dan toilet luas, meja agak tinggi.
+      description: Satu ulasan yang ditulis sebagai persona penulisnya.
+      example:
+        id: u1v2w3x4y5z6a7b
+        tempat_id: a1b2c3d4e5f6g7h
+        penulis: Rani
+        persona: disabilitas
+        rating: 4
+        komentar: Pintu masuk lebar, toilet luas.
+    UlasanInput:
+      type: object
+      required:
+      - tempat_id
+      - penulis
+      - persona
+      - rating
+      properties:
+        tempat_id:
+          type: string
+        penulis:
+          type: string
+          minLength: 2
+          maxLength: 60
+        persona:
+          $ref: '#/components/schemas/Persona'
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        komentar:
+          type: string
+          maxLength: 500
+      description: Data untuk menulis ulasan berlabel persona.
+    DaftarUlasan:
+      type: object
+      properties:
+        page:
+          type: integer
+        perPage:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ulasan'
+      description: Respons daftar ulasan dengan informasi halaman.
+    Daftar:
+      type: object
+      properties:
+        page:
+          type: integer
+        perPage:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+    Rombongan:
+      type: object
+      properties:
+        id:
+          type: string
+        pemilik:
+          type: string
+        nama:
+          type: string
+          minLength: 3
+          maxLength: 80
+          example: Keluarga Besar Rani
+        kota_tujuan:
+          type: string
+          example: Bandung
+      description: Kelompok perjalanan milik satu pengguna.
+      example:
+        id: r1o2m3b4o5n6g7a
+        pemilik: x1y2z3a4b5c6d7e
+        nama: Keluarga Besar Rani
+        kota_tujuan: Bandung
+    Anggota:
+      type: object
+      properties:
+        id:
+          type: string
+        rombongan:
+          type: string
+        nama:
+          type: string
+          minLength: 2
+          maxLength: 60
+          example: Nenek
+        persona:
+          $ref: '#/components/schemas/Persona'
+      description: Anggota rombongan beserta persona kebutuhannya.
+      example:
+        id: a1n2g3g4o5t6a7b
+        rombongan: r1o2m3b4o5n6g7a
+        nama: Nenek
+        persona: lansia
+    Favorit:
+      type: object
+      properties:
+        id:
+          type: string
+        user:
+          type: string
+        tempat_id:
+          type: string
+      description: Tempat yang disimpan pengguna sebagai favorit.
+      example:
+        id: f1a2v3o4r5i6t7a
+        user: x1y2z3a4b5c6d7e
+        tempat_id: a1b2c3d4e5f6g7h
+    Stempel:
+      type: object
+      properties:
+        id:
+          type: string
+        user:
+          type: string
+        tempat_id:
+          type: string
+        tempat_nama:
+          type: string
+        foto:
+          type: string
+          description: Nama berkas, unduh lewat `/files`.
+      description: Bukti kunjungan pada paspor kuliner, satu per tempat per pengguna.
+      example:
+        id: s1t2e3m4p5e6l7a
+        user: x1y2z3a4b5c6d7e
+        tempat_id: a1b2c3d4e5f6g7h
+        tempat_nama: Warung Nasi Ibu Rasti
+        foto: bukti_abc123.jpg
+    Profil:
+      type: object
+      properties:
+        id:
+          type: string
+        admin:
+          type: boolean
+          description: Benar hanya untuk email admin server.
+      description: Identitas akun yang sedang login.
+      example:
+        id: x1y2z3a4b5c6d7e
+        admin: false
+    AuthResponse:
+      type: object
+      required:
+      - token
+      - record
+      description: Hasil login yang berhasil.
+      properties:
+        token:
+          type: string
+          description: 'JWT, kirim di header Authorization: Bearer.'
+        record:
+          type: object
+          properties:
+            id:
+              type: string
+            email:
+              type: string
+            name:
+              type: string
+      example:
+        token: <JWT>
+        record:
+          id: x1y2z3a4b5c6d7e
+          email: uji@example.com
+          name: Rani
+paths:
+  /health:
+    get:
+      tags:
+      - Sistem
+      summary: Cek gateway
+      description: Tanpa autentikasi. Dipakai untuk memantau apakah gateway menyala.
+      responses:
+        '200':
+          description: Gateway menyala.
+          content:
+            application/json:
+              example:
+                gateway: ok
+  /integrasi/v1/rencana:
+    get:
+      tags:
+      - Integrasi
+      summary: Rencana kunjungan (BerangkatPas dan StepSafe)
+      description: Menggabungkan data tempat CuliNear, jam berangkat dari BerangkatPas, dan kondisi jalan dari StepSafe menjadi satu jawaban beserta Skor Kecocokan Rombongan. Kunci mitra hanya ada di server. Bila satu mitra gagal, bagiannya bernilai null dan respons tetap 200.
+      security:
+      - BearerAuth: []
+      parameters:
+      - name: tempat_id
+        in: query
+        required: true
+        schema:
+          type: string
+        example: a1b2c3d4e5f6g7h
+      - name: origin_lat
+        in: query
+        required: true
+        schema:
+          type: number
+        example: -6.9024
+      - name: origin_lng
+        in: query
+        required: true
+        schema:
+          type: number
+        example: 107.6188
+      - name: date
+        in: query
+        required: true
+        description: Tanggal tiba, YYYY-MM-DD.
+        schema:
+          type: string
+        example: '2026-12-14'
+      - name: arrival_time
+        in: query
+        required: true
+        description: Jam tiba WIB, HH:mm.
+        schema:
+          type: string
+        example: '13:30'
+      - name: mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - walk
+          - motorcycle
+          - car
+          default: motorcycle
+      - name: persona
+        in: query
+        required: false
+        description: Daftar dipisah koma dari umum, balita, lansia, kursi_roda (atau disabilitas).
+        schema:
+          type: string
+          default: umum
+        example: lansia,disabilitas
+      responses:
+        '200':
+          description: Rencana kunjungan.
+          content:
+            application/json:
+              example:
+                tempat:
+                  id: a1b2c3d4e5f6g7h
+                  nama: Warung Nasi Ibu Rasti
+                  buka_saat_tiba: true
+                keberangkatan:
+                  berangkat_pukul: '2026-12-14T13:08:00+07:00'
+                  tiba_pukul: '2026-12-14T13:30:00+07:00'
+                  total_menit: 22
+                  rute_menit: 10
+                  tambahan_hujan_menit: 2
+                  cadangan_menit: 10
+                  mode: motorcycle
+                kondisi_sekitar:
+                  walkability: 56
+                  label: Cukup
+                  hambatan_disabilitas: 1
+                kecocokan_rombongan:
+                  skor: 80
+                  label: Sangat cocok
+                  anggota_paling_rentan: lansia
+                keyakinan: penuh
+                catatan: []
+        '400':
+          description: Parameter tidak valid.
+        '401':
+          description: Belum masuk atau token tidak valid.
+        '404':
+          description: Tempat tidak ditemukan.
+        '429':
+          description: Terlalu sering, lihat header Retry-After.
+        '502':
+          description: Katalog tidak terjangkau dan tidak ada data tersimpan.
+  /integrasi/v1/status:
+    get:
+      tags:
+      - Integrasi
+      summary: Status BerangkatPas, StepSafe, dan katalog
+      description: Tanpa login. Dipakai untuk memeriksa ketersediaan mitra sebelum demo.
+      security: []
+      responses:
+        '200':
+          description: Status tiap mitra.
+          content:
+            application/json:
+              example:
+                layanan: culinear-integrasi
+                mitra:
+                  berangkatpas:
+                    status: up
+                    http: 200
+                    ms: 120
+                  stepsafe:
+                    status: up
+                    http: 200
+                    ms: 90
+  /partner/tempat:
+    get:
+      tags:
+      - Partner
+      summary: Daftar tempat untuk kelompok lain
+      description: Hanya tempat berstatus `disetujui`. Tempat yang menunggu tidak pernah muncul di jalur ini.
+      security:
+      - ApiKey: []
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/sort'
+      - $ref: '#/components/parameters/filter'
+      - $ref: '#/components/parameters/fields'
+      responses:
+        '200':
+          description: Daftar tempat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarTempat'
+              example:
+                page: 1
+                perPage: 1
+                totalItems: 3
+                totalPages: 3
+                items:
+                - id: a1b2c3d4e5f6g7h
+                  nama: Warung Nasi Ibu Rasti
+                  jenis: Tradisional
+                  kota: Bandung
+                  lat: -6.9175
+                  lng: 107.6191
+                  jam_buka: 07:00
+                  jam_tutup: '20:00'
+                  fasilitas_umum:
+                  - musala
+                  - parkir
+                  - toilet
+                  fasilitas_khusus:
+                  - kursi_bayi
+                  - akses_kursi_roda
+                  - toilet_luas
+                  cerita: Resep nasi timbel keluarga ini diwariskan lintas generasi.
+                  gambar: warung
+                  status_kurasi: disetujui
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '405':
+          description: Metode selain GET. Respons {"error":"hanya GET"}.
+        '429':
+          $ref: '#/components/responses/BatasLaju'
+  /partner/tempat/{id}:
+    get:
+      tags:
+      - Partner
+      summary: Detail satu tempat untuk kelompok lain
+      security:
+      - ApiKey: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Satu tempat tanpa pembungkus `items`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tempat'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /partner/hidangan:
+    get:
+      tags:
+      - Partner
+      summary: Daftar hidangan untuk kelompok lain
+      description: Filter satu tempat dengan `tempat='<id>'`.
+      security:
+      - ApiKey: []
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar hidangan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarHidangan'
+              example:
+                items:
+                - id: h9g8f7e6d5c4b3a
+                  tempat: a1b2c3d4e5f6g7h
+                  nama: Nasi Timbel Komplit
+                  harga: 28000
+                  gambar: nasi
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '429':
+          $ref: '#/components/responses/BatasLaju'
+  /partner/ulasan:
+    get:
+      tags:
+      - Partner
+      summary: Daftar ulasan berpersona untuk kelompok lain
+      description: Contoh filter ulasan pengguna disabilitas pada satu tempat, `tempat_id='<id>' && persona='disabilitas'`.
+      security:
+      - ApiKey: []
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar ulasan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarUlasan'
+              example:
+                items:
+                - id: u1v2w3x4y5z6a7b
+                  tempat_id: a1b2c3d4e5f6g7h
+                  penulis: Rani
+                  persona: disabilitas
+                  rating: 4
+                  komentar: Pintu masuk lebar dan toilet luas, meja agak tinggi.
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '429':
+          $ref: '#/components/responses/BatasLaju'
+  /tempat:
+    get:
+      tags:
+      - Katalog
+      summary: Daftar tempat yang sudah dikurasi
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/sort'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar tempat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarTempat'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+  /tempat/{id}:
+    get:
+      tags:
+      - Katalog
+      summary: Detail satu tempat beserta cerita
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Detail tempat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tempat'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /hidangan:
+    get:
+      tags:
+      - Katalog
+      summary: Hidangan, dapat difilter per tempat
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar hidangan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarHidangan'
+  /ulasan:
+    get:
+      tags:
+      - Ulasan
+      summary: Ulasan berpersona
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar ulasan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarUlasan'
+    post:
+      tags:
+      - Ulasan
+      summary: Tambah ulasan berlabel persona
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UlasanInput'
+            example:
+              tempat_id: a1b2c3d4e5f6g7h
+              penulis: Rani
+              persona: disabilitas
+              rating: 4
+              komentar: Pintu masuk lebar dan toilet luas.
+      responses:
+        '200':
+          description: Ulasan tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ulasan'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+  /auth/records:
+    post:
+      tags:
+      - Akun
+      summary: Daftar akun
+      description: Semua akun setara. Admin adalah satu email khusus di server dan tidak bisa didaftarkan dari sini.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              - password
+              - passwordConfirm
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                passwordConfirm:
+                  type: string
+                  minLength: 8
+                name:
+                  type: string
+            example:
+              email: uji@example.com
+              password: Password123
+              passwordConfirm: Password123
+      responses:
+        '200':
+          description: Akun dibuat.
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+  /auth/auth-with-password:
+    post:
+      tags:
+      - Akun
+      summary: Login, mengembalikan token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - identity
+              - password
+              properties:
+                identity:
+                  type: string
+                  description: Email akun.
+                password:
+                  type: string
+            example:
+              identity: uji@example.com
+              password: Password123
+      responses:
+        '200':
+          description: Berisi token dan data pengguna.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Email atau kata sandi salah.
+  /auth/records/{id}:
+    patch:
+      tags:
+      - Akun
+      summary: Ubah profil milik sendiri
+      description: Nama, avatar, dan konfigurasi avatar. Email tidak dapat diubah dari sini.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                avatar_config:
+                  type: object
+      responses:
+        '200':
+          description: Profil diperbarui.
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+  /saya:
+    get:
+      tags:
+      - Akun
+      summary: Profil akun dan penanda admin
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Profil.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profil'
+              example:
+                id: x1y2z3a4b5c6d7e
+                admin: false
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+  /rombongan:
+    get:
+      tags:
+      - Rombongan
+      summary: Rombongan milik pengguna
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar rombongan milik sendiri.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Daftar'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+    post:
+      tags:
+      - Rombongan
+      summary: Buat rombongan
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - pemilik
+              - nama
+              properties:
+                pemilik:
+                  type: string
+                  description: Harus sama dengan id akun yang login.
+                nama:
+                  type: string
+                  minLength: 3
+                  maxLength: 80
+                kota_tujuan:
+                  type: string
+      responses:
+        '200':
+          description: Rombongan dibuat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rombongan'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+  /rombongan/{id}:
+    delete:
+      tags:
+      - Rombongan
+      summary: Hapus rombongan
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Terhapus.
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /anggota:
+    get:
+      tags:
+      - Rombongan
+      summary: Anggota rombongan
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar anggota.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Daftar'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+    post:
+      tags:
+      - Rombongan
+      summary: Tambah anggota beserta persona
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rombongan
+              - nama
+              - persona
+              properties:
+                rombongan:
+                  type: string
+                nama:
+                  type: string
+                  minLength: 2
+                  maxLength: 60
+                persona:
+                  $ref: '#/components/schemas/Persona'
+      responses:
+        '200':
+          description: Anggota ditambahkan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Anggota'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+  /anggota/{id}:
+    delete:
+      tags:
+      - Rombongan
+      summary: Hapus anggota
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Terhapus.
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /favorit:
+    get:
+      tags:
+      - Favorit dan Paspor
+      summary: Favorit milik pengguna
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar favorit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Daftar'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+    post:
+      tags:
+      - Favorit dan Paspor
+      summary: Tambah favorit
+      description: Pasangan `user` dan `tempat_id` unik per pengguna.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - user
+              - tempat_id
+              properties:
+                user:
+                  type: string
+                tempat_id:
+                  type: string
+      responses:
+        '200':
+          description: Favorit tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Favorit'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+  /favorit/{id}:
+    delete:
+      tags:
+      - Favorit dan Paspor
+      summary: Hapus favorit
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Terhapus.
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /stempel:
+    get:
+      tags:
+      - Favorit dan Paspor
+      summary: Stempel paspor kuliner milik pengguna
+      security:
+      - BearerAuth: []
+      responses:
+        '200':
+          description: Daftar stempel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Daftar'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+    post:
+      tags:
+      - Favorit dan Paspor
+      summary: Cap paspor dengan foto bukti
+      description: Multipart. Foto JPEG, PNG, atau WebP maksimal 8 MB. Satu tempat hanya bisa dicap sekali per pengguna.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - user
+              - tempat_id
+              - tempat_nama
+              - foto
+              properties:
+                user:
+                  type: string
+                tempat_id:
+                  type: string
+                tempat_nama:
+                  type: string
+                foto:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Stempel tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stempel'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+  /files/{collectionId}/{id}/{berkas}:
+    get:
+      tags:
+      - Favorit dan Paspor
+      summary: Unduh foto stempel atau avatar
+      description: Koleksi stempel memakai `pbc_culistempel`. Thumbnail tersedia lewat `?thumb=320x320`.
+      parameters:
+      - name: collectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: pbc_culistempel
+      - $ref: '#/components/parameters/id'
+      - name: berkas
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thumb
+        in: query
+        schema:
+          type: string
+          example: 320x320
+      responses:
+        '200':
+          description: Berkas gambar.
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /kelola/tempat:
+    get:
+      tags:
+      - Kelola Tempat
+      summary: Tempat yang dikelola
+      description: Pemilik melihat miliknya, admin melihat semua termasuk yang menunggu.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/perPage'
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar tempat yang dikelola.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarTempat'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+    post:
+      tags:
+      - Kelola Tempat
+      summary: Ajukan tempat baru
+      description: Pemilik mengirim `status_kurasi` bernilai `menunggu` dan `pemilik_id` sama dengan akunnya. Admin boleh
+        langsung `disetujui`.
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TempatInput'
+            example:
+              nama: Bakso Pak Eko
+              jenis: Viral
+              kota: Bandung
+              lat: -6.91
+              lng: 107.61
+              jam_buka: '10:00'
+              jam_tutup: '22:00'
+              fasilitas_umum:
+              - parkir
+              fasilitas_khusus:
+              - ramp
+              status_kurasi: menunggu
+              pemilik_id: x1y2z3a4b5c6d7e
+      responses:
+        '200':
+          description: Tempat tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tempat'
+        '400':
+          $ref: '#/components/responses/DataTidakValid'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+  /kelola/tempat/{id}:
+    patch:
+      tags:
+      - Kelola Tempat
+      summary: Ubah tempat atau setujui pengajuan
+      description: Pemilik mengubah tempatnya sendiri tanpa menyentuh `status_kurasi` dan `pemilik_id`. Admin menyetujui dengan
+        `status_kurasi` bernilai `disetujui`.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nama:
+                  type: string
+                jam_buka:
+                  type: string
+                jam_tutup:
+                  type: string
+                cerita:
+                  type: string
+                status_kurasi:
+                  type: string
+                  enum:
+                  - menunggu
+                  - disetujui
+                  description: Hanya admin.
+            example:
+              status_kurasi: disetujui
+      responses:
+        '200':
+          description: Tempat diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tempat'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+    delete:
+      tags:
+      - Kelola Tempat
+      summary: Hapus tempat atau tolak pengajuan
+      description: Menghapus tempat beserta hidangannya.
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Terhapus.
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'
+  /kelola/hidangan:
+    get:
+      tags:
+      - Kelola Tempat
+      summary: Hidangan pada tempat yang dikelola
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/filter'
+      responses:
+        '200':
+          description: Daftar hidangan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DaftarHidangan'
+        '401':
+          $ref: '#/components/responses/Tidakadaakses'
+    post:
+      tags:
+      - Kelola Tempat
+      summary: Tambah hidangan
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HidanganInput'
+            example:
+              tempat: a1b2c3d4e5f6g7h
+              nama: Bakso Urat
+              harga: 20000
+              gambar: bakso
+      responses:
+        '200':
+          description: Hidangan tersimpan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Hidangan'
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+  /kelola/hidangan/{id}:
+    delete:
+      tags:
+      - Kelola Tempat
+      summary: Hapus hidangan
+      security:
+      - BearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          description: Terhapus.
+        '403':
+          $ref: '#/components/responses/TidakBerhak'
+        '404':
+          $ref: '#/components/responses/TidakDitemukan'

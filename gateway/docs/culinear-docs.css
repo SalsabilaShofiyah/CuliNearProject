@@ -1,0 +1,69 @@
+:root { --coklat: #673C33; --kuning: #F4D68C; --oren: #D14C18; }
+body { margin: 0; background: #FFFCF3; }
+.cn-bar { background: var(--coklat); border-bottom: 4px solid var(--oren); padding: 12px 28px; display: flex; align-items: center; gap: 12px; }
+.cn-bar img { width: 38px; height: 38px; border-radius: 9px; }
+.cn-bar span { color: var(--kuning); font-size: 26px; font-weight: 600; font-family: 'Fredoka', sans-serif; }
+.swagger-ui, .swagger-ui .info .title, .swagger-ui .opblock-tag, .swagger-ui .opblock .opblock-summary-description,
+.swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock-external-docs-wrapper p, .swagger-ui .opblock-title_normal p,
+.swagger-ui .markdown p, .swagger-ui .markdown li, .swagger-ui .renderedMarkdown p, .swagger-ui .renderedMarkdown li,
+.swagger-ui table thead tr th, .swagger-ui table thead tr td, .swagger-ui .parameter__name, .swagger-ui .response-col_status,
+.swagger-ui .tab li, .swagger-ui .btn, .swagger-ui label, .swagger-ui select, .swagger-ui .opblock .opblock-section-header h4,
+.swagger-ui .responses-inner h4, .swagger-ui .responses-inner h5, .swagger-ui .parameter__type, .swagger-ui .prop-type {
+  font-family: 'Fredoka', sans-serif; color: var(--coklat);
+}
+.swagger-ui .info .title { font-size: 38px; font-weight: 600; }
+.swagger-ui .info .markdown p, .swagger-ui .info .markdown li, .swagger-ui .renderedMarkdown p, .swagger-ui .renderedMarkdown li { font-size: 17px; line-height: 1.6; }
+.swagger-ui .opblock-tag { font-size: 26px; font-weight: 500; }
+.swagger-ui .opblock-tag small { font-size: 16px; }
+.swagger-ui .opblock .opblock-summary-description { font-size: 16px; }
+.swagger-ui .opblock .opblock-summary-path { font-size: 17px; }
+.swagger-ui .opblock .opblock-summary-method { font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 15px; }
+.swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock-external-docs-wrapper p, .swagger-ui .opblock-title_normal p { font-size: 16px; }
+.swagger-ui table thead tr th, .swagger-ui table thead tr td, .swagger-ui .parameter__name, .swagger-ui .response-col_status { font-size: 15px; }
+.swagger-ui .parameter__type, .swagger-ui .prop-type { font-size: 14px; }
+.swagger-ui .btn { font-size: 15px; }
+.swagger-ui .info a, .swagger-ui .info .link, .swagger-ui .opblock-description-wrapper a { color: var(--oren); }
+.swagger-ui .markdown code, .swagger-ui .renderedMarkdown code { color: var(--oren); background: #FBEBC4; }
+.swagger-ui .btn.authorize { color: var(--oren); border-color: var(--oren); }
+.swagger-ui .btn.authorize svg { fill: var(--oren); }
+.swagger-ui .btn.execute { background: var(--oren); border-color: var(--oren); color: #fff; }
+.swagger-ui .opblock-tag { border-bottom: 2px solid var(--kuning); }
+.swagger-ui .opblock-tag svg { fill: var(--oren); }
+.swagger-ui .scheme-container { background: #FFFCF3; }
+.swagger-ui .dialog-ux .modal-ux-header { background: var(--kuning); }
+.swagger-ui .markdown p, .swagger-ui .markdown li, .swagger-ui .renderedMarkdown p, .swagger-ui .renderedMarkdown li,
+.swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock .opblock-summary-description, .swagger-ui .opblock-tag small { font-weight: 400; }
+.swagger-ui .markdown strong, .swagger-ui .renderedMarkdown strong { font-weight: 600; }
+.swagger-ui .info .markdown p, .swagger-ui .info .markdown li, .swagger-ui .info .renderedMarkdown p, .swagger-ui .info .renderedMarkdown li { font-size: 20px; line-height: 1.7; }
+.swagger-ui .info .markdown li { margin-bottom: 4px; }
+.swagger-ui .markdown code, .swagger-ui .renderedMarkdown code { font-size: 17px; padding: 2px 8px; border-radius: 6px; font-weight: 600; }
+.swagger-ui .opblock-description-wrapper p, .swagger-ui .opblock-external-docs-wrapper p, .swagger-ui .opblock-title_normal p { font-size: 18px; line-height: 1.6; }
+.swagger-ui .opblock-body pre.microlight, .swagger-ui .highlight-code pre, .swagger-ui .highlight-code .microlight, .swagger-ui .example pre, .swagger-ui pre.example { font-size: 16px !important; line-height: 1.6 !important; padding: 16px !important; }
+.swagger-ui .opblock-body pre.microlight span { font-size: 16px !important; }
+.swagger-ui .opblock .opblock-summary-path { font-size: 18px; }
+.swagger-ui .opblock .opblock-summary-description { font-size: 17px; }
+.swagger-ui table thead tr th, .swagger-ui table thead tr td, .swagger-ui .parameter__name, .swagger-ui .response-col_status { font-size: 16px; }
+.swagger-ui table tbody tr td { font-size: 16px; }
+.swagger-ui .parameters-col_description p, .swagger-ui .response-col_description p, .swagger-ui .response-col_description .renderedMarkdown p { font-size: 16px; }
+.swagger-ui .parameter__type, .swagger-ui .prop-type { font-size: 15px; }
+.swagger-ui input[type=text], .swagger-ui textarea, .swagger-ui select { font-size: 16px; font-family: 'Fredoka', sans-serif; }
+.swagger-ui section.models { border: 2px solid var(--kuning); border-radius: 10px; margin-top: 30px; }
+.swagger-ui section.models h4 { font-family: 'Fredoka', sans-serif; font-size: 24px; font-weight: 500; color: var(--coklat); }
+.swagger-ui section.models h4 svg { fill: var(--oren); }
+.swagger-ui section.models .model-container { background: #FFF6DC; border-radius: 8px; margin: 8px 20px; }
+.swagger-ui .model, .swagger-ui .model-title, .swagger-ui .model .property, .swagger-ui .model-toggle, .swagger-ui .prop-name { font-family: 'Fredoka', sans-serif; font-size: 16px; color: var(--coklat); }
+.swagger-ui .model-title { font-size: 18px; font-weight: 600; }
+.swagger-ui .model .property.primitive { color: var(--coklat); }
+.swagger-ui .model .renderedMarkdown p, .swagger-ui .model .markdown p { font-size: 15px; }
+.swagger-ui .model-box, .swagger-ui table.model tbody tr td { font-size: 16px; }
+.swagger-ui .model-toggle:after { filter: hue-rotate(0deg); }
+.swagger-ui section.models .model-container, .swagger-ui section.models .model-box, .swagger-ui section.models .model, .swagger-ui section.models .model span,
+.swagger-ui section.models .prop-name, .swagger-ui section.models .prop-type, .swagger-ui section.models .prop-format, .swagger-ui section.models .property,
+.swagger-ui section.models table.model tbody tr td, .swagger-ui section.models .model-toggle, .swagger-ui section.models .inner-object { font-size: 19px; line-height: 1.6; }
+.swagger-ui section.models .model .renderedMarkdown, .swagger-ui section.models .model .renderedMarkdown p, .swagger-ui section.models .model .markdown, .swagger-ui section.models .model .markdown p,
+.swagger-ui section.models .model .description, .swagger-ui section.models .model .description p { font-size: 19px !important; line-height: 1.6; font-weight: 400; }
+.swagger-ui section.models .model .renderedMarkdown code, .swagger-ui section.models .model .markdown code { font-size: 17px; }
+.swagger-ui section.models .model-title { font-size: 22px; }
+.swagger-ui section.models .model-box { padding: 12px 16px; }
+.swagger-ui section.models table.model tbody tr td:first-of-type { width: 220px; padding-right: 16px; }
+.swagger-ui section.models .property-row td { padding: 4px 0; }

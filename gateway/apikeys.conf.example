@@ -1,0 +1,5 @@
+map_hash_bucket_size 128;
+map $http_x_api_key $partner_ok {
+    default 0;
+    "GANTI_DENGAN_KUNCI_UJI" 1;
+}

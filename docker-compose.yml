@@ -1,0 +1,107 @@
+volumes:
+  katalog_data:
+  account_data:
+  review_data:
+
+x-pocketbase: &pocketbase
+  restart: unless-stopped
+  mem_limit: 128m
+  cpus: 0.5
+  environment:
+    PB_ADMIN_EMAIL: ${PB_ADMIN_EMAIL:?isi PB_ADMIN_EMAIL di file .env}
+    PB_ADMIN_PASSWORD: ${PB_ADMIN_PASSWORD:?isi PB_ADMIN_PASSWORD di file .env}
+
+services:
+  katalog-service:
+    <<: *pocketbase
+    build:
+      context: ./pocketbase
+      args:
+        SERVICE: katalog
+    volumes:
+      - katalog_data:/pb_data
+    ports:
+      - "127.0.0.1:8091:8090"
+
+  account-service:
+    <<: *pocketbase
+    environment:
+      PB_ADMIN_EMAIL: ${PB_ADMIN_EMAIL:?isi PB_ADMIN_EMAIL di file .env}
+      PB_ADMIN_PASSWORD: ${PB_ADMIN_PASSWORD:?isi PB_ADMIN_PASSWORD di file .env}
+      CULINEAR_ADMIN_EMAIL: ${CULINEAR_ADMIN_EMAIL:-admin@gmail.com}
+      CULINEAR_ADMIN_PASSWORD: ${CULINEAR_ADMIN_PASSWORD:?isi CULINEAR_ADMIN_PASSWORD di file .env}
+    build:
+      context: ./pocketbase
+      args:
+        SERVICE: account
+    volumes:
+      - account_data:/pb_data
+    ports:
+      - "127.0.0.1:8092:8090"
+
+  review-service:
+    <<: *pocketbase
+    build:
+      context: ./pocketbase
+      args:
+        SERVICE: review
+    volumes:
+      - review_data:/pb_data
+    ports:
+      - "127.0.0.1:8093:8090"
+
+  gateway:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gateway/apikeys.conf:/etc/nginx/conf.d/apikeys.conf:ro
+      - ./gateway/docs:/usr/share/nginx/docs:ro
+      - ./openapi.yaml:/usr/share/nginx/openapi.yaml:ro
+    depends_on:
+      - katalog-service
+      - account-service
+      - review-service
+
+  integrasi:
+    build:
+      context: ./integrasi
+    restart: unless-stopped
+    mem_limit: 128m
+    cpus: 0.5
+    environment:
+      PORT: "3000"
+      CULINEAR_API_URL: http://gateway/api
+      BERANGKATPAS_URL: https://tubesenamsks.stei.site
+      BERANGKATPAS_API_KEY: ${BERANGKATPAS_API_KEY:-}
+      STEPSAFE_URL: https://stepsafe.stei.fun/api
+      STEPSAFE_API_KEY: ${STEPSAFE_API_KEY:-}
+      REQUIRE_AUTH: "true"
+      RATE_LIMIT_PER_MIN: "30"
+    depends_on:
+      - gateway
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    network_mode: "service:gateway"
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
+    depends_on:
+      - gateway
+
+  quicktunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["quick"]
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: 0.25
+    command: tunnel --no-autoupdate --url http://gateway:80
+    depends_on:
+      - gateway

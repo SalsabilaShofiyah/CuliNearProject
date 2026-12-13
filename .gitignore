@@ -1,0 +1,8 @@
+.env
+gateway/apikeys.conf
+gateway/kunci-integrasi.conf
+.DS_Store
+*.bak
+*.zip
+node_modules/
+*.sebelum-*

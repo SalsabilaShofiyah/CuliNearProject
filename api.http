@@ -1,0 +1,79 @@
+### Contoh request CuliNear
+@baseUrl = https://thedeadliners.stei.site/api
+
+### 1. Cek gateway
+GET {{baseUrl}}/health
+
+### 2. Daftar tempat (terbaru dulu)
+GET {{baseUrl}}/tempat?perPage=5&sort=-created
+
+### 3. Filter kategori Tradisional
+GET {{baseUrl}}/tempat?filter=jenis='Tradisional'
+
+### 4. Hidangan satu tempat
+GET {{baseUrl}}/hidangan?perPage=10
+
+### 5. Daftar akun uji
+POST {{baseUrl}}/auth/records
+Content-Type: application/json
+
+{
+  "email": "uji@example.com",
+  "password": "Password123",
+  "passwordConfirm": "Password123"
+}
+
+### 6. Login (simpan token)
+# @name login
+POST {{baseUrl}}/auth/auth-with-password
+Content-Type: application/json
+
+{
+  "identity": "uji@example.com",
+  "password": "Password123"
+}
+
+### 7. Buat rombongan (ganti pemilik dengan id pengguna dari login)
+POST {{baseUrl}}/rombongan
+Authorization: Bearer {{login.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "pemilik": "{{login.response.body.$.record.id}}",
+  "nama": "Keluarga Uji",
+  "kota_tujuan": "Bandung"
+}
+
+### 8. Tulis ulasan berlabel persona
+POST {{baseUrl}}/ulasan
+Content-Type: application/json
+
+{
+  "tempat_id": "ID_TEMPAT",
+  "penulis": "Tia",
+  "persona": "balita",
+  "rating": 4,
+  "komentar": "Ada nursery room dan kursi bayi."
+}
+
+
+### Jalur kelompok lain (butuh X-API-Key)
+@apiKey = ganti-dengan-kunci
+GET {{baseUrl}}/partner/tempat?perPage=2
+X-API-Key: {{apiKey}}
+
+### 10. Profil akun
+GET {{baseUrl}}/saya
+Authorization: Bearer {{token}}
+
+### 11. Tempat milik saya
+GET {{baseUrl}}/kelola/tempat
+Authorization: Bearer {{token}}
+
+### 12. Favorit saya
+GET {{baseUrl}}/favorit
+Authorization: Bearer {{token}}
+
+### 13. Stempel paspor
+GET {{baseUrl}}/stempel
+Authorization: Bearer {{token}}
