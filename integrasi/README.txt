@@ -3,8 +3,8 @@ Kelompok K02 "The Deadliners" | II3160 TST x II3140 PWAM
 Peran A (Backend & Bisnis): Tiara Clianta Andiwi (18224078)
 Peran B (Mobile)          : Salsabila Shofiyah (18224088)
 
-URL layanan   : <ISI SETELAH DEPLOY, mis. https://culinear-integrasi.onrender.com>
-Repositori    : <ISI, mis. https://github.com/tiaracli/culinear-integrasi>
+URL layanan   : https://thedeadliners.stei.site/api/integrasi
+Repositori    : https://github.com/SalsabilaShofiyah/CuliNearProject (folder integrasi/)
 Dibuat di luar STB (lihat bagian "Mengapa tidak di STB").
 
 1. TUJUAN
@@ -69,13 +69,15 @@ Teks kesepakatan tertulis (untuk dimasukkan ke README kedua kelompok) ada di KES
   cp .env.example .env        (isi BERANGKATPAS_API_KEY dan STEPSAFE_API_KEY dari pengelola masing-masing)
   npm install
   npm start                   (atau: docker build -t culinear-integrasi . && docker run --env-file .env -p 3000:3000 culinear-integrasi)
-  npm test                    (23 tes; memakai fetch palsu, tidak memanggil mitra sungguhan)
+  npm test                    (25 tes; memakai fetch palsu, tidak memanggil mitra sungguhan)
 
-7. MENGAPA TIDAK DI STB
-STB hanya 1 perangkat dengan batas memori/CPU ketat dan sudah menjalankan 3 service PocketBase + gateway
-+ tunnel. Layanan integrasi menyimpan kunci kelompok lain dan melakukan panggilan keluar tambahan, sehingga
-dipisah agar (a) kegagalan integrasi tidak menjatuhkan layanan inti, (b) beban STB tidak bertambah, (c) sesuai
-aturan tugas bahwa layanan integrasi di luar STB. Alternatif yang dipilih: <ISI: Render / Railway / Fly.io / laptop + tunnel>.
+7. DEPLOY
+Layanan berjalan sebagai kontainer "integrasi" dalam docker-compose.yml yang sama dengan gateway Nginx
+dan tiga service PocketBase, dengan batas memori 128 MB dan 0,5 CPU. Aplikasi mengaksesnya lewat gateway
+di alamat /api/integrasi dan Cloudflare Tunnel (https://thedeadliners.stei.site). Karena menyimpan kunci
+kelompok lain dan melakukan panggilan keluar tambahan, layanan ini dibuat sebagai kontainer terpisah
+agar kegagalan integrasi tidak menjatuhkan service inti. Sesuai aturan tugas, layanan integrasi tidak
+ditempatkan di STB; tumpukan ini dijalankan di laptop kelompok memakai Docker Compose.
 
 8. BUKTI
   scripts/bukti.sh menjalankan 7 skenario (sukses, tanpa token, input salah, cache, status mitra) dan menyimpan
