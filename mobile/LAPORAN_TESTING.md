@@ -51,5 +51,6 @@ Dijalankan pada perangkat nyata (iPad dengan Expo Go) terhadap API `https://thed
 | F12 | Buat rombongan | Isi nama, kota, tambah anggota dan persona | Rombongan tampil di tab Rombongan | Sesuai |
 | F13 | Server mati | Matikan API lalu buka Jelajah | Pesan error dan tombol Coba lagi, tidak crash | Perlu diuji ulang sebelum video |
 | F14 | Keluar | Tekan Keluar di Profil | Kembali ke Login, token terhapus | Sesuai |
+| F15 | Rencana Kunjungan | Buka detail tempat, tekan Kunjungi, izinkan lokasi | Kartu kecocokan, perjalanan (BerangkatPas), dan kondisi jalan (StepSafe) tampil | Sesuai |
 
 Catatan: kolom Hasil diisi sesuai pengujian yang sudah Salsabila lakukan di iPad. Ubah bila ada yang berbeda saat pengujian ulang.
