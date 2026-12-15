@@ -63,9 +63,28 @@ Butuh Docker dan Node.js 22 atau lebih baru.
 | `mobile/` | Aplikasi React Native (Expo) |
 | `openapi.yaml`, `postman/`, `api.http` | Kontrak dan alat uji API |
 
+## Layanan Integrasi (Rencana Kunjungan)
+
+Layanan di folder `integrasi/` menggabungkan data tempat CuliNear dengan **BerangkatPas** (jam berangkat dan cuaca) dan **StepSafe** (kondisi trotoar dan kualitas udara) untuk menghitung Skor Kecocokan Rombongan per persona. Kunci kedua mitra hanya ada di `.env` server.
+
+| Method | Path | Auth | Fungsi |
+| --- | --- | --- | --- |
+| GET | `/api/integrasi/v1/rencana` | Bearer JWT CuliNear | Rencana kunjungan dan skor kecocokan |
+| GET | `/api/integrasi/v1/status` | Tidak | Status BerangkatPas, StepSafe, dan CuliNear |
+| GET | `/api/integrasi/health` | Tidak | Cek hidup layanan integrasi |
+
+Daftar lengkap seluruh endpoint CuliNear ada di dokumentasi API: https://thedeadliners.stei.site/api/docs dan `openapi.yaml`.
+
+```bash
+curl -H "Authorization: Bearer <token>" \
+  "https://thedeadliners.stei.site/api/integrasi/v1/rencana?tempat_id=<id>&origin_lat=-6.9024&origin_lng=107.6188&date=2026-12-16&arrival_time=09:00&mode=motorcycle&persona=balita,kursi_roda"
+```
+
+Bila satu mitra tidak dapat dijangkau, layanan tetap menjawab 200 dengan data yang tersedia dan catatan yang jelas. Detail ada di [`integrasi/README.txt`](integrasi/README.txt), dan kesepakatan dengan kelompok mitra ada di [`integrasi/KESEPAKATAN_INTEGRASI.md`](integrasi/KESEPAKATAN_INTEGRASI.md).
+
 ## Pembagian Tugas
 
-| Nama | NIM | Tugas |
-| --- | --- | --- |
-| Tiara Clianta Andiwi | 18224078 | Layanan integrasi Rencana Kunjungan, Skor Kecocokan Rombongan, dan pengujiannya |
-| Salsabila Shofiyah | 18224088 | Gateway, tiga service PocketBase, dokumentasi API, dan aplikasi mobile |
+| Nama | NIM | Peran | Tugas |
+| --- | --- | --- | --- |
+| Tiara Clianta Andiwi | 18224078 | Backend dan Bisnis | Rancangan arsitektur dan kontrak API, konfigurasi Docker dan gateway, layanan integrasi, pengujian integrasi |
+| Salsabila Shofiyah | 18224088 | Mobile Developer | Aplikasi React Native, ApiService dan penanganan error, pengujian aplikasi dan build APK, dokumentasi API |
