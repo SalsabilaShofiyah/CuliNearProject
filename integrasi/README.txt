@@ -5,7 +5,7 @@ Peran B (Mobile)          : Salsabila Shofiyah (18224088)
 
 URL layanan   : https://thedeadliners.stei.site/api/integrasi
 Repositori    : https://github.com/SalsabilaShofiyah/CuliNearProject (folder integrasi/)
-Dibuat di luar STB (lihat bagian "Mengapa tidak di STB").
+Dijalankan di luar STB sebagai kontainer terpisah (lihat bagian 7).
 
 1. TUJUAN
 Satu pertanyaan pengguna: "Kalau rombongan saya (ada balita / lansia / pengguna kursi roda) mau makan
@@ -72,12 +72,12 @@ Teks kesepakatan tertulis (untuk dimasukkan ke README kedua kelompok) ada di KES
   npm test                    (25 tes; memakai fetch palsu, tidak memanggil mitra sungguhan)
 
 7. DEPLOY
-Layanan berjalan sebagai kontainer "integrasi" dalam docker-compose.yml yang sama dengan gateway Nginx
-dan tiga service PocketBase, dengan batas memori 128 MB dan 0,5 CPU. Aplikasi mengaksesnya lewat gateway
-di alamat /api/integrasi dan Cloudflare Tunnel (https://thedeadliners.stei.site). Karena menyimpan kunci
-kelompok lain dan melakukan panggilan keluar tambahan, layanan ini dibuat sebagai kontainer terpisah
-agar kegagalan integrasi tidak menjatuhkan service inti. Sesuai aturan tugas, layanan integrasi tidak
-ditempatkan di STB; tumpukan ini dijalankan di laptop kelompok memakai Docker Compose.
+Layanan inti (katalog, akun, ulasan, gateway Nginx, dan Cloudflare Tunnel) berjalan di STB dengan Docker
+Compose dan batas memori serta CPU per kontainer. Layanan integrasi sengaja tidak di STB, ia menyimpan key
+kelompok lain dan menambah panggilan keluar, sehingga dijalankan sebagai kontainer terpisah di laptop kelompok
+(batas 128 MB dan 0,5 CPU). Gateway STB meneruskan /api/integrasi/* ke layanan itu lewat jaringan lokal, jadi
+aplikasi tetap memakai satu alamat publik: https://thedeadliners.stei.site/api. Kegagalan layanan integrasi
+tidak menjatuhkan layanan inti.
 
 8. BUKTI
   scripts/bukti.sh menjalankan 7 skenario (sukses, tanpa token, input salah, cache, status mitra) dan menyimpan
